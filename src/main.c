@@ -12,6 +12,7 @@
 #include <math.h>
 #include <limits.h>
 #include <errno.h>
+#include <stdbool.h>
 #include <sqlite3.h>
 #include <readosm.h>
 
@@ -21,7 +22,6 @@
 #include "nodelist.c"
 #include "leaflet.c"
 #include "matrix.c"
-#include "svg.c"
 #include "dijkstra.c"
 #include "routing.c"
 #include "read_osm.c"
@@ -99,14 +99,17 @@ void parse_args(sqlite3 *db, int argc, char **argv, int exec){
       if( exec ) command_mercator(db);
     }
     else if( strcmp("map", argv[i])==0 && argc>=i+7 ){
-      lon = get_argv_double(argv, 3);
-      lat = get_argv_double(argv, 4);
-      zoomlevel = (int)get_argv_int64(argv, 5);
-      width = (int)get_argv_int64(argv, 6);
-      height = (int)get_argv_int64(argv, 7);
-      if( exec ) command_map(db, lon, lat, zoomlevel, width, height, argv[8]);
+      lon = get_argv_double(argv, i+1);
+      lat = get_argv_double(argv, i+2);
+      zoomlevel = (int)get_argv_int64(argv, i+3);
+      width = (int)get_argv_int64(argv, i+4);
+      height = (int)get_argv_int64(argv, i+5);
+      if( exec ) command_map(db, lon, lat, zoomlevel, width, height, argv[i+6]);
       i = i + 6;
     } 
+    else if( strcmp("verbose", argv[i])==0 ){
+      if( exec ) bVerbose = true;
+    }
     else if( strcmp("version", argv[i])==0 ){
       if( exec ) command_version(db);
     }

@@ -1,6 +1,6 @@
 /**
  * \file matrix.c
- * \brief Contains functions for matrix multiplikation
+ * \brief Contains functions for matrix multiplication
  */
 
 /**
@@ -105,14 +105,15 @@ double matrix_get(Matrix* m, int row, int col){
  */
 void matrix_display(Matrix* m, char *name){
   int i, j;
-  printf("%s (%d rows, %d cols)\n", name, m->rows, m->cols);
+  printf("%s =\n", name);
   for(i = 0; i < m->rows; i++){
     printf(" |");
     for(j = 0; j < m->cols; j++){
-      printf(" %.2f ", matrix_get(m, i, j));
+      printf(" %e ", matrix_get(m, i, j));
     }
     printf("|\n");
   }
+  printf("(%d rows, %d cols)\n", m->rows, m->cols);
 }
 
 /**
@@ -137,5 +138,27 @@ Matrix* matrix_multiply(Matrix *a, Matrix *b){
     }
   }
   return c;
+}
+
+/**
+ * \brief Returns a scaling matrix for 2D point transformation
+ */
+Matrix* matrix_scaling_2d(double sx, double sy){
+  Matrix *m = matrix_malloc(3, 3);
+  m->data[0] = sx; m->data[1] =  0; m->data[2] = 0;
+  m->data[3] =  0; m->data[4] = sy; m->data[5] = 0;
+  m->data[6] =  0; m->data[7] =  0; m->data[8] = 1;
+  return m;
+}
+
+/**
+ * \brief Returns a translation matrix for 2D point transformation
+ */
+Matrix* matrix_translation_2d(double tx, double ty){
+  Matrix *m = matrix_malloc(3, 3);
+  m->data[0] =  1; m->data[1] =  0; m->data[2] = 0;
+  m->data[3] =  0; m->data[4] =  1; m->data[5] = 0;
+  m->data[6] = tx; m->data[7] = ty; m->data[8] = 1;
+  return m;
 }
 

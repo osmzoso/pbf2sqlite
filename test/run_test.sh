@@ -88,6 +88,6 @@ echo "5. Test commands: map"
 echo "-----------------------------------------------------------------"
 
 $binary \
- $dir/osm_c.db map 11.3308 50.9782 18 400 400 $dir/map.svg
+ $dir/osm_c.db verbose map 11.3308 50.9782 18 400 400 $dir/map.svg
 xdg-open $dir/map.svg
 

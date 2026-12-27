@@ -2,44 +2,47 @@
 #define HEADER_H
 
 #define BIN_NAME            "pbf2sqlite"
-#define VERSION_NUMBER      "0.5.6"
+#define VERSION_NUMBER      "0.5.7 ALPHA"
 
 #define QUICK_HELP \
 "\n" \
-"OpenStreetMap PBF/XML importer for SQLite\n" \
+BIN_NAME" "VERSION_NUMBER" - OpenStreetMap PBF/XML importer for SQLite\n" \
 "\n" \
-"`"BIN_NAME"` imports OpenStreetMap data from `.osm.pbf` or `.osm` files into an SQLite database.\n" \
-"It also provides commands for creating spatial indexes, address and routing tables, inspecting OSM elements,\n" \
-"executing SQL statements, visualizing geographic data, and calculating shortest paths.\n" \
+BIN_NAME" imports OSM data from `.osm.pbf` or `.osm` files into an SQLite database.\n" \
+"It also provides commands for creating spatial indexes, address and routing tables,\n" \
+"inspecting OSM elements, executing SQL statements, visualizing geographic data,\n" \
+"and calculating shortest paths.\n" \
 "\n" \
 "Usage:\n" \
 BIN_NAME" <database> [COMMAND ...]\n" \
 "\n" \
-"+----------------------------------------------------+----------------------------------------------------+\n" \
-"|                      Command                       |                    Description                     |\n" \
-"+----------------------------------------------------+----------------------------------------------------+\n" \
-"| read <file>                                        | Import data from an `.osm.pbf` or `.osm` file.     |\n" \
-"| index                                              | Create basic database indexes.                     |\n" \
-"| rtree                                              | Create R*Tree spatial indexes.                     |\n" \
-"| addr                                               | Create address tables.                             |\n" \
-"| graph                                              | Create graph tables for routing.                   |\n" \
-"|                                                    |                                                    |\n" \
-"| node <id>                                          | Display information about a node.                  |\n" \
-"| way <id>                                           | Display information about a way.                   |\n" \
-"| relation <id>                                      | Display information about a relation.              |\n" \
-"| sql [<stmt>]                                       | Execute an SQL statement.                          |\n" \
-"|                                                    |                                                    |\n" \
-"| vaddr <lon> <lat> <length_m> <htmlfile>            | Create an HTML file that displays addresses.       |\n" \
-"| vgraph <lon> <lat> <length_m> <mode> <htmlfile>    | Create an HTML file that displays the graph.       |\n" \
-"|                                                    |                                                    |\n" \
-"| route <mode> <lon1> <lat1> <lon2> <lat2> [<lon3> <lat3> ...] <file>                                     |\n" \
-"|                                    Shortest-path routing: <mode> can be `foot` `bike` `roadbike` `car`. |\n" \
-"|                                                    |                                                    |\n" \
-"| map <lon> <lat> <zoom> <width> <height> <svgfile>  | Draw a map (not yet implemented...).               |\n" \
-"|                                                    |                                                    |\n" \
-"| mercator                                           | Add mercator projection in table `nodes`.          |\n" \
-"| version                                            | Print version numbers.                             |\n" \
-"+----------------------------------------------------+----------------------------------------------------+\n" \
+"+------------------------------------------------+------------------------------------------------+\n" \
+"|                    Command                     |                  Description                   |\n" \
+"+------------------------------------------------+------------------------------------------------+\n" \
+"| read <file>                                    | Import data from an `.osm.pbf` or `.osm` file. |\n" \
+"| index                                          | Create basic database indexes.                 |\n" \
+"| rtree                                          | Create R*Tree spatial indexes.                 |\n" \
+"| addr                                           | Create address tables.                         |\n" \
+"| graph                                          | Create graph tables for routing.               |\n" \
+"|                                                |                                                |\n" \
+"| node <id>                                      | Display information about a node.              |\n" \
+"| way <id>                                       | Display information about a way.               |\n" \
+"| relation <id>                                  | Display information about a relation.          |\n" \
+"| sql [<stmt>]                                   | Execute an SQL statement.                      |\n" \
+"|                                                |                                                |\n" \
+"| vaddr <lon> <lat> <size_m> <htmlfile>          | Create an HTML file that displays addresses.   |\n" \
+"| vgraph <lon> <lat> <size_m> <mode> <htmlfile>  | Create an HTML file that displays the graph.   |\n" \
+"|                                                |                                                |\n" \
+"| route <mode> <lon1> <lat1> <lon2> <lat2> [<lon3> <lat3> ...] <file>                             |\n" \
+"|                         Calculate shortest path (<mode> can be `foot` `bike` `roadbike` `car`). |\n" \
+"|                                                |                                                |\n" \
+"| map <lon> <lat> <zoomlevel> <width> <height> <svgfile>                                          |\n" \
+"|                                                  Draw a simple map (not yet implemented...).    |\n" \
+"|                                                |                                                |\n" \
+"| mercator                                       | Add mercator projection in table `nodes`.      |\n" \
+"| verbose                                        | Enable verbose mode.                           |\n" \
+"| version                                        | Print version numbers.                         |\n" \
+"+------------------------------------------------+------------------------------------------------+\n" \
 "\n" \
 "Examples:\n" \
 "\n" \
@@ -81,5 +84,6 @@ sqlite3_stmt *stmt_insert_way_tags;          /**< SQlite Prepared Statement Obje
 sqlite3_stmt *stmt_insert_relation_members;  /**< SQlite Prepared Statement Object insert relation_members */
 sqlite3_stmt *stmt_insert_relation_tags;     /**< SQlite Prepared Statement Object insert relation_tags */
 int duplicate_nodes;                         /**< Number of nodes that could not be inserted */
+int bVerbose = false;                        /**< Flag Verbose */
 
 #endif  /* HEADER_H */

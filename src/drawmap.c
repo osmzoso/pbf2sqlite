@@ -26,10 +26,9 @@ typedef struct {
  * \brief Calculates the size of a square world map in pixels for a given zoom level (tile: 256x256 pixel)
  */
 int64_t size_world_map(const int zoomlevel){
-  /* int64_t world_map_size = pow(2, zoomlevel) * 256; TODO */
   int64_t tiles = (int64_t)1 << zoomlevel;
-  int64_t world_map_size = tiles * 256;
-  return world_map_size;
+  int64_t world_size = tiles * 256;
+  return world_size;
 }
 
 /**
@@ -71,8 +70,8 @@ void test_mercator_to_spherical(Point m){
 void test_proj(){
   printf("Test size_world_map():\n");
   for(int i=0; i<=20; i++){
-    int64_t world_map_size = size_world_map(i);
-    printf("zoomlevel: %3d  world_map_size: %10" PRId64 "\n", i, world_map_size);
+    int64_t world_size = size_world_map(i);
+    printf("zoomlevel: %3d  world_size: %10" PRId64 "\n", i, world_size);
   }
   printf("Test spherical_to_mercator():\n");
   test_spherical_to_mercator( (Point){ {.lon =  180.00}, {.lat =  85.05112878}} );
@@ -126,29 +125,56 @@ void test_matrix(){
  */
 void command_map(
   sqlite3 *db,
-  const double lon,
-  const double lat,
+  const double lon_map_center,
+  const double lat_map_center,
   const int zoomlevel,
   const int width,
   const int height,
   const char *svg_file
 ){
-  printf("command 'map' not yet implemented...\n");
-  printf(
-   "lon       : %f\n"
-   "lat       : %f\n"
-   "zoomlevel : %d\n"
-   "width     : %d\n"
-   "height    : %d\n"
-   "svg_file  : %s\n",
-    lon, lat, zoomlevel, width, height, svg_file);
-  /*
-  test_proj();
-  test_matrix();
-  */
+  Matrix *T, *S, *T_mercator_to_world;
+  double webmercator, tx, ty, sx, sy;
+  /* Determine the size of the world map */
+  int64_t world_size = size_world_map(zoomlevel);
+  /* Create transformation matrix mercator to world */
+  webmercator = 20037508.342789244;
+  tx = webmercator;                           /* 1. Translate coordinates to avoid negative numbers */
+  ty = webmercator;
+  T = matrix_translation_2d(tx, ty);
+  sx = (world_size - 1) / (2 * webmercator);  /* 2. Scale webmercator to world coordinates */
+  sy = (world_size - 1) / (2 * webmercator);
+  S = matrix_scaling_2d(sx, sy);
+  T_mercator_to_world = matrix_multiply(T, S);
+  matrix_free(T);
+  matrix_free(S);
+
+  /* Test */
+  if( bVerbose ){
+    printf("lon lat zoomlevel width height : %f %f %d %d %d\n",
+      lon_map_center, lat_map_center, zoomlevel, width, height);
+    printf("svg_file                       : %s\n", svg_file);
+    printf("world_size                     : %" PRId64 "\n", world_size);
+    matrix_display(T_mercator_to_world, "T_mercator_to_world");
+  }
+
+  matrix_free(T_mercator_to_world);
+  /*  */
+  //test_proj();
+  //test_matrix();
   /* Test SVG */
   FILE *svg;
-  svg = svgOpen(svg_file, width, height);
-  svgLine(svg, 20, 20, 300, 300);
-  svgClose(svg);
+  //svg = svgOpen(svg_file, width, height);
+  svg = fopen(svg_file, "w");
+  if( svg==NULL ) abort_msg("Error opening file");
+  fprintf(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\">\n", width, height);
+  //svgLine(svg, 20, 20, 300, 300);
+  char *stroke = "#ff0000";
+  int stroke_width = 18;
+  char *stroke_linecap = "round";
+  fprintf(svg, "<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"%s\" "
+               "stroke-width=\"%d\" stroke-linecap=\"%s\"/>\n",
+                20, 20, 300, 300, stroke, stroke_width, stroke_linecap);
+  //svgClose(svg);
+  fprintf(svg, "</svg>\n");
+  if( fclose(svg)!=0 ) abort_msg("Error closing file");
 }
