@@ -12,6 +12,7 @@
 #include <math.h>
 #include <limits.h>
 #include <errno.h>
+#include <time.h>
 #include <stdbool.h>
 #include <sqlite3.h>
 #include <readosm.h>
@@ -91,13 +92,10 @@ void parse_args(sqlite3 *db, int argc, char **argv, int exec){
       if( exec ) command_sql_stdin(db);
       break;
     }
-    else if( strcmp("route", argv[2])==0 && argc>=9 ){
-      if( exec ) command_route(db, argc, argv);
+    else if( strcmp("route", argv[i])==0 ){
+      if( exec ) command_route(db, argc, argv, i);
       break;
     } 
-    else if( strcmp("mercator", argv[i])==0 ){
-      if( exec ) command_mercator(db);
-    }
     else if( strcmp("map", argv[i])==0 && argc>=i+7 ){
       lon = get_argv_double(argv, i+1);
       lat = get_argv_double(argv, i+2);
@@ -109,9 +107,6 @@ void parse_args(sqlite3 *db, int argc, char **argv, int exec){
     } 
     else if( strcmp("verbose", argv[i])==0 ){
       if( exec ) bVerbose = true;
-    }
-    else if( strcmp("version", argv[i])==0 ){
-      if( exec ) command_version(db);
     }
     else {
       printf("Incorrect command '%s', type '"BIN_NAME"' without parameters to display help.\n", argv[i]);
@@ -130,6 +125,7 @@ int main(int argc, char **argv) {
     printf("%s",  RED "\n!!!!! Warning: This is a DEBUG build (compiled on "__DATE__" "__TIME__"). !!!!!\n" RESET);
 #endif
     printf("%s", QUICK_HELP);
+    print_version();
     return EXIT_FAILURE;
   }
   parse_args(db, argc, argv, 0);       /* Check args, no execution */

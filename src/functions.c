@@ -4,43 +4,6 @@
  */
 
 /**
- * \brief Get int64 from ARGV and checks if input is valid int64
- * \return int64
- */
-int64_t get_argv_int64(char **argv, int i) {
-  int64_t value;
-  char *endptr;
-  errno = 0; /* Reset errno before conversion */
-  value = strtoll(argv[i], &endptr, 10);
-  /* Check for conversion errors */
-  if( errno==ERANGE ) {
-    printf("Invalid number: Overflow or underflow occurred\n");
-    exit(EXIT_FAILURE);
-  }
-  if( endptr==argv[i] || *endptr!='\0' ) {
-    printf("Invalid number: Not a valid integer string\n");
-    exit(EXIT_FAILURE);
-  }
-  return value;
-}
-
-/**
- * \brief Get double from ARGV and checks if input is valid double
- * \return double
- */
-double get_argv_double(char **argv, int i) {
-  double value;
-  char *endptr;
-  value = strtod(argv[i], &endptr);
-  /* Check if the whole string was converted */
-  if( *endptr!='\0' ) {
-    printf("Invalid number: Non-numeric characters '%s'\n", endptr);
-    exit(EXIT_FAILURE);
-  }
-  return value;
-}
-
-/**
  * \brief Terminates the program when a database error occurred
  * Displays the last SQLite error message and then terminates the program
  */
@@ -56,6 +19,51 @@ void abort_db_error(sqlite3 *db, int rc) {
 void abort_msg(const char *msg) {
   fprintf(stderr, "%s\n", msg);
   exit(EXIT_FAILURE);
+}
+
+/**
+ * \brief Checks if string contains a valid int64 number
+ */
+bool str_is_int64(const char *s, int64_t *out){
+  if( !s || *s=='\0' ) return false;
+  errno = 0;                                      /* Reset errno before conversion */
+  char *endptr = NULL;
+  int64_t value = strtoll(s, &endptr, 10);
+  if( errno==ERANGE ) return false;               /* Overflow or underflow occurred */
+  if( endptr==s || *endptr!='\0' ) return false;  /* No digits or other characters */
+  *out = value;
+  return true;
+}
+
+/**
+ * \brief Checks if string contains a valid double number
+ */
+bool str_is_double(const char *s, double *out){
+  char *endptr = NULL;
+  double value = strtod(s, &endptr);
+  if( *endptr!='\0' ) return false;               /* Non-numeric characters */
+  *out = value;
+  return true;
+}
+
+/**
+ * \brief Get int64 from ARGV and checks if input is valid int64
+ * \return int64
+ */
+int64_t get_argv_int64(char **argv, int i) {
+  int64_t value = 0;
+  if( !str_is_int64(argv[i], &value) ){ abort_msg("Invalid integer number."); }
+  return value;
+}
+
+/**
+ * \brief Get double from ARGV and checks if input is valid double
+ * \return double
+ */
+double get_argv_double(char **argv, int i) {
+  double value = 0;
+  if( !str_is_double(argv[i], &value) ){ abort_msg("Invalid float number."); }
+  return value;
 }
 
 /**

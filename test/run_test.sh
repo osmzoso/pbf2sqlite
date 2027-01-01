@@ -14,7 +14,7 @@ echo "OSM file           : " $osm_file
 echo "Write databases in : " $dir
 
 echo "-----------------------------------------------------------------"
-echo "1. Test commands: read index rtree addr graph mercator version"
+echo "1. Test commands: read index rtree addr graph"
 echo "-----------------------------------------------------------------"
 
 echo "read OSM file with C version..."
@@ -25,9 +25,7 @@ $binary \
  index \
  rtree \
  addr \
- graph \
- mercator \
- version
+ graph
 
 echo "read OSM file with Python version..."
 rm -f $dir/osm_py.db
@@ -71,11 +69,12 @@ echo "-----------------------------------------------------------------"
 
 $binary \
   $dir/osm_c.db \
+  verbose \
   route \
-  foot \
   11.3317806 50.9777393 \
   11.3314828 50.9778879 \
   11.3310429 50.9785668 \
+  foot \
   $dir/route
 xdg-open $dir/route.html
 

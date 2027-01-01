@@ -2,11 +2,11 @@
 #define HEADER_H
 
 #define BIN_NAME            "pbf2sqlite"
-#define VERSION_NUMBER      "0.5.7 ALPHA"
+#define VERSION_NUMBER      "0.5.7"
 
 #define QUICK_HELP \
 "\n" \
-BIN_NAME" "VERSION_NUMBER" - OpenStreetMap PBF/XML importer for SQLite\n" \
+BIN_NAME" - OpenStreetMap PBF/XML importer for SQLite\n" \
 "\n" \
 BIN_NAME" imports OSM data from `.osm.pbf` or `.osm` files into an SQLite database.\n" \
 "It also provides commands for creating spatial indexes, address and routing tables,\n" \
@@ -33,15 +33,13 @@ BIN_NAME" <database> [COMMAND ...]\n" \
 "| vaddr <lon> <lat> <size_m> <htmlfile>          | Create an HTML file that displays addresses.   |\n" \
 "| vgraph <lon> <lat> <size_m> <mode> <htmlfile>  | Create an HTML file that displays the graph.   |\n" \
 "|                                                |                                                |\n" \
-"| route <mode> <lon1> <lat1> <lon2> <lat2> [<lon3> <lat3> ...] <file>                             |\n" \
+"| route <lon1> <lat1> <lon2> <lat2> [<lon3> <lat3> ...] <mode> <file>                             |\n" \
 "|                         Calculate shortest path (<mode> can be `foot` `bike` `roadbike` `car`). |\n" \
 "|                                                |                                                |\n" \
 "| map <lon> <lat> <zoomlevel> <width> <height> <svgfile>                                          |\n" \
-"|                                                  Draw a simple map (not yet implemented...).    |\n" \
+"|                                                  Draw a very simple map.                        |\n" \
 "|                                                |                                                |\n" \
-"| mercator                                       | Add mercator projection in table `nodes`.      |\n" \
 "| verbose                                        | Enable verbose mode.                           |\n" \
-"| version                                        | Print version numbers.                         |\n" \
 "+------------------------------------------------+------------------------------------------------+\n" \
 "\n" \
 "Examples:\n" \
@@ -53,7 +51,7 @@ BIN_NAME" map.db read germany.osm.pbf\n" \
 BIN_NAME" map.db index rtree graph\n" \
 "\n" \
 "# Calculate a foot route\n" \
-BIN_NAME" map.db route foot 13.3645 52.5108 13.4096 52.5182 my_route\n" \
+BIN_NAME" map.db route 13.3645 52.5108 13.4096 52.5182 foot my_route\n" \
 "\n"
 
 #ifndef M_PI
@@ -84,6 +82,6 @@ sqlite3_stmt *stmt_insert_way_tags;          /**< SQlite Prepared Statement Obje
 sqlite3_stmt *stmt_insert_relation_members;  /**< SQlite Prepared Statement Object insert relation_members */
 sqlite3_stmt *stmt_insert_relation_tags;     /**< SQlite Prepared Statement Object insert relation_tags */
 int duplicate_nodes;                         /**< Number of nodes that could not be inserted */
-int bVerbose = false;                        /**< Flag Verbose */
+bool bVerbose = false;                       /**< Flag Verbose */
 
 #endif  /* HEADER_H */

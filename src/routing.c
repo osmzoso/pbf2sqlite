@@ -312,11 +312,15 @@ int permit_mask(const char *permit){
 void command_route(
   sqlite3 *db,
   int argc,
-  char *argv[]
+  char *argv[],
+  int pos_route_argv
 ){
-  int i;
+  clock_t start, end;                          /* Timekeeping */
+  int i;                                       /* Loop counter */
+  int number_coordinate_values;                /* Number of coordinate values */
   int mask_permit;                             /* Permit mask */
   NodeList route_points;                       /* List of all route points */
+  char *mode;                                  /* Mode (foot, bike, car) */
   char *name;                                  /* Filename without extension */
   double lon, lat;                             /* Coordinates of a route point */
   bbox bp;                                     /* Bounding box of the route points */
@@ -336,35 +340,63 @@ void command_route(
   char *ext = ".html";                         /* File extension */
   char buffer[30];                             /* Buffer */
   char *filename;                              /* File name HTML file */
-  /* Number of parameters must be even */
-  if( argc % 2 == 0 ) abort_msg("Option route: Incorrect number of parameters");
-  /* Get permit mask, coordinates of all route points and filename without extension */
-  mask_permit = permit_mask(argv[3]);
+  /* The number of coordinate values must be even and at least 4 */
+  number_coordinate_values = 0;
+  i = pos_route_argv+1;
+  while( i<argc ){
+    if( str_is_double(argv[i], &lon) ){
+      number_coordinate_values++;
+    }else{
+      break;
+    }
+    i++;
+  }
+  if( number_coordinate_values % 2 != 0 || number_coordinate_values < 4 ){
+    abort_msg("command route: The number of coordinates is incorrect.");
+  }
+  if( bVerbose ){ printf("number_coordinate_values: %d\n", number_coordinate_values); }
+  /* Get permit mask and filename without extension */
+  if( argc>=i+2 ){
+    mode = argv[i];
+    mask_permit = permit_mask(argv[i]);
+    name = argv[i+1];
+  }else{
+    abort_msg("command route: Too few parameters.");
+  }
+  if( bVerbose ){ printf("mask_permit : %d\nname        : %s\n", mask_permit, name); }
+  /* Get coordinates of all route points */
   initNodelist(&route_points);
   bp.min_lon =  180;    /* start values bounding box */
   bp.min_lat =   90;
   bp.max_lon = -180;
   bp.max_lat =  -90;
-  for (i = 4; i < argc-1; i=i+2) {
+  for (i = pos_route_argv+1; i < pos_route_argv+number_coordinate_values; i=i+2) {
     lon = get_argv_double(argv, i);
     lat = get_argv_double(argv, i+1);
+    if( bVerbose ){ printf("route point lon lat :  %f %f\n", lon, lat); }
     addNodelist(&route_points, lon, lat, 0);
     if( bp.min_lon > lon ) bp.min_lon = lon;    /* adjust bounding box */
     if( bp.min_lat > lat ) bp.min_lat = lat;
     if( bp.max_lon < lon ) bp.max_lon = lon;
     if( bp.max_lat < lat ) bp.max_lat = lat;
   }
-  name = argv[argc-1];
   /* Enlarge boundingbox for the subgraph, create subgraph tables */
+  start = clock();
   b = resize_boundingbox(bp, 2.0);
   number_nodes = create_subgraph_tables(db, b, mask_permit);
+  end = clock();
+  if( bVerbose ){ printf("create subgraph     : %.6f s cpu time\n", (double)(end - start) / CLOCKS_PER_SEC); }
   /* For all route points get nearest node in the subgraph */
+  start = clock();
   for (i = 0; i < route_points.size; i++) {
     no = subgraph_nearest_node(db, route_points.node[i].lon, route_points.node[i].lat);
     if( no == -1 ) abort_msg("Option route: Coordinates out of range");
     route_points.node[i].node_id = no;  /* Attention: Inserts Node ID subgraph, not OSM Node ID */
   }
+  end = clock();
+  if( bVerbose ){ printf("nearest node        : %.6f s cpu time\n", (double)(end - start) / CLOCKS_PER_SEC); }
   /* Fill adjacency list */
+  start = clock();
   graph = createGraph(number_nodes);
   rc = sqlite3_prepare_v2(db,
     " SELECT sns.no,sne.no,s.dist,s.edge_id,s.directed"
@@ -380,7 +412,10 @@ void command_route(
                    sqlite3_column_int64(stmt, 4));
   }
   sqlite3_finalize(stmt);
+  end = clock();
+  if( bVerbose ){ printf("fill adjacency list : %.6f s cpu time\n", (double)(end - start) / CLOCKS_PER_SEC); }
   /* Routing */
+  start = clock();
   initNodelist(&path);
   distance = 0;
   rc = sqlite3_exec(db,
@@ -424,6 +459,8 @@ void command_route(
     freeDijkstra();
   }
   sqlite3_finalize(stmt_insert_path_edges);
+  end = clock();
+  if( bVerbose ){ printf("routing             : %.6f s cpu time\n", (double)(end - start) / CLOCKS_PER_SEC); }
   /* Get all edges in the right order */
   first_node_id = subgraph_node_id(db, route_points.node[0].node_id);
   rc = sqlite3_prepare_v2(db,
@@ -490,12 +527,12 @@ void command_route(
   if( html==NULL ) abort_msg("Error opening file");
   leaflet_html_header(html, "map route");
   fprintf(html, "<h1>Route</h1>\n<pre>\n");
-  fprintf(html, "# permit: %s (mask_permit: %d)\n", argv[3], mask_permit);
   for (i = 0; i < route_points.size; i++) {
     fprintf(html, "# %d.  %f %f (OSM Node %" PRId64 ")\n",
        i+1, route_points.node[i].lon, route_points.node[i].lat,
        subgraph_node_id(db, route_points.node[i].node_id) );
   }
+  fprintf(html, "# mode: %s (mask_permit: %d)\n", mode, mask_permit);
   fprintf(html, "# route distance: %d m\n", distance);
   fprintf(html, "#\n# boundingbox: %f %f - %f %f\n", b.min_lon, b.min_lat, b.max_lon, b.max_lat);
   fprintf(html, "# graph number nodes: %d\n", number_nodes);

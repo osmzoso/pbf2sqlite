@@ -78,18 +78,44 @@ def transform_point(x, y, t):
 #
 # Test transform matrices
 #
-def test_t_mercator_to_world(mx, my, world_size, t_mercator_to_world):
+def test_t_mercator_to_world(t_mercator_to_world, world_size):
     "Test matrix t_mercator_to_world"
-    wx, wy = transform_point(mx, my, t_mercator_to_world)
-    wx = int(round(wx , 0))
-    wy = int(round(wy , 0))
-    print(f'world_size: {world_size:10} t_mercator_to_world mx: {mx:19.9f} my: {my:19.9f} -> wx: {wx:10} wy: {wy:10}')
+    print(f'world_size: {world_size:10}')
+    #
+    mx = 20037508.343
+    my = 20037508.343
+    x, y = transform_point(mx, my, t_mercator_to_world)
+    print(f'mx: {mx:19.9f} my: {my:19.9f} -> x: {x:19.9f} y: {y:19.9f}')
+    #
+    mx = -20037508.343
+    my = -20037508.343
+    x, y = transform_point(mx, my, t_mercator_to_world)
+    print(f'mx: {mx:19.9f} my: {my:19.9f} -> x: {x:19.9f} y: {y:19.9f}')
+    #
+    mx = 0 
+    my = 0
+    x, y = transform_point(mx, my, t_mercator_to_world)
+    print(f'mx: {mx:19.9f} my: {my:19.9f} -> x: {x:19.9f} y: {y:19.9f}')
 
 
-def test_t_world_to_mercator(wx, wy, world_size, t_world_to_mercator):
+def test_t_world_to_mercator(t_world_to_mercator, world_size):
     "Test matrix t_world_to_mercator"
-    mx, my = transform_point(wx, wy, t_world_to_mercator)
-    print(f'world_size: {world_size:10} t_world_to_mercator wx: {wx:10} wy: {wy:10} -> mx: {mx:19.9f} my: {my:19.9f}')
+    print(f'world_size: {world_size:10}')
+    #
+    x = world_size - 1
+    y = world_size - 1
+    mx, my = transform_point(x, y, t_world_to_mercator)
+    print(f'x: {x:19.9f} y: {y:19.9f} -> mx: {mx:19.9f} my: {my:19.9f}')
+    #
+    x = world_size / 2
+    y = world_size / 2
+    mx, my = transform_point(x, y, t_world_to_mercator)
+    print(f'x: {x:19.9f} y: {y:19.9f} -> mx: {mx:19.9f} my: {my:19.9f}')
+    #
+    x = 0 
+    y = 0
+    mx, my = transform_point(x, y, t_world_to_mercator)
+    print(f'x: {x:19.9f} y: {y:19.9f} -> mx: {mx:19.9f} my: {my:19.9f}')
 
 
 #
@@ -99,7 +125,6 @@ def draw_map(cur, lon_map_center, lat_map_center, zoomlevel, width, height, outf
     """
     Draw a map.
     """
-    debug = True
     # Determine the size of the world map
     world_size = size_world_map(zoomlevel)
     # Create transformation matrix mercator to world
@@ -111,49 +136,53 @@ def draw_map(cur, lon_map_center, lat_map_center, zoomlevel, width, height, outf
     sy = (world_size - 1) / (2 * webmercator)
     s = matrix_scaling_2d(sx, sy)
     t_mercator_to_world = t @ s
-    if debug:
-        print('t_mercator_to_world =\n', t_mercator_to_world)
-        test_t_mercator_to_world( 20037508.343,  20037508.343, world_size, t_mercator_to_world)
-        test_t_mercator_to_world(            0,             0, world_size, t_mercator_to_world)
-        test_t_mercator_to_world(-20037508.343, -20037508.343, world_size, t_mercator_to_world)
-    # Calculate world boundingbox x1,y1,x2,y2
+    # Calculate boundingbox world x1,y1,x2,y2
     x, y = spherical_to_mercator(lon_map_center, lat_map_center)
     x, y = transform_point(x, y, t_mercator_to_world)
-    x1 = x - int(width / 2)
-    y1 = y - int(height / 2)
-    x2 = x + int(width / 2)
-    y2 = y + int(height / 2)
+    x1 = x - (width / 2)
+    y1 = y - (height / 2)
+    x2 = x + (width / 2)
+    y2 = y + (height / 2)
     # Create transformation matrix world to mercator
     tx = -1 * world_size / 2                   # 1. Translate coordinates to get negative numbers
     ty = -1 * world_size / 2
-    t_world_to_mercator = matrix_translation_2d(tx, ty)
+    t = matrix_translation_2d(tx, ty)
     sx = (2 * webmercator) / (world_size - 1)  # 2. Scale world to webmercator coordinates
     sy = (2 * webmercator) / (world_size - 1)
-    t_world_to_mercator = t_world_to_mercator @ matrix_scaling_2d(sx, sy)
-    if debug:
-        print('t_world_to_mercator =\n', t_world_to_mercator)
-        test_t_world_to_mercator( world_size - 1,  world_size - 1, world_size, t_world_to_mercator)
-        test_t_world_to_mercator( world_size / 2,  world_size / 2, world_size, t_world_to_mercator)
-        test_t_world_to_mercator(              0,               0, world_size, t_world_to_mercator)
-    # Calculate spherical boundingbox lon1,lat1,lon2,lat2
+    s = matrix_scaling_2d(sx, sy)
+    t_world_to_mercator = t @ s
+    # Calculate boundingbox spherical lon1,lat1,lon2,lat2
     x, y = transform_point(x1, y1, t_world_to_mercator)
     lon1, lat1 = mercator_to_spherical(x, y)
     x, y = transform_point(x2, y2, t_world_to_mercator)
     lon2, lat2 = mercator_to_spherical(x, y)
     # Create transformation matrix world to picture
     origin_top_left = True                     # Set true if origin (0,0) is top left
-    sx = 1.0                                   # 1. Scale (no change in magnitude; relevant only due to the sign)
-    sy = 1.0
+    sx = 1                                     # 1. Scale (no change in magnitude; relevant only due to the sign)
+    sy = 1
     if origin_top_left:
         sy = sy * -1
-    t_world_to_picture = matrix_scaling_2d(sx, sy)
+    s = matrix_scaling_2d(sx, sy)
     tx = -1 * (width * x1) / (x2 - x1)         # 2. Translate to the origin
     ty = -1 * (height * y1) / (y2 - y1)
     if origin_top_left:
         ty = ((height * y1) / (y2 - y1)) + height
-    t_world_to_picture = t_world_to_picture @ matrix_translation_2d(tx, ty)
+    t = matrix_translation_2d(tx, ty)
+    t_world_to_picture = s @ t
     # Create transformation matrix mercator to picture
     t_mercator_to_picture = t_mercator_to_world @ t_world_to_picture
+    # Test
+    print(f'lon lat zoomlevel width height  : {lon_map_center} {lat_map_center} {zoomlevel} {width} {height}')
+    print(f'svg_file                        : {outfile}')
+    print(f'world_size                      : {world_size}')
+    print('t_mercator_to_world =\n', t_mercator_to_world)
+    # test_t_mercator_to_world(t_mercator_to_world, world_size)
+    print('t_world_to_mercator =\n', t_world_to_mercator)
+    # test_t_world_to_mercator(t_world_to_mercator, world_size)
+    print('t_world_to_picture =\n', t_world_to_picture)
+    print('t_mercator_to_picture =\n', t_mercator_to_picture)
+    print(f'x1 y1 x2 y2         : {x1:.9f} {y1:.9f} {x2:.9f} {y2:.9f} (boundingbox world)')
+    print(f'lon1 lat1 lon2 lat2 : {lon1:.9f} {lat1:.9f} {lon2:.9f} {lat2:.9f} (boundingbox spherical)')
     # Create SVG file
     svg = open(outfile, 'w', encoding='utf-8')
     svg.write(f'<svg height="{height}" width="{width}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">\n')
@@ -225,7 +254,7 @@ def test_proj():
     print('Test mercator_to_spherical():')
     test_mercator_to_spherical( 20037508.343,  20037508.343)
     test_mercator_to_spherical(-20037508.343, -20037508.343)
-    test_mercator_to_spherical(0,0)
+    test_mercator_to_spherical(0, 0)
 
 
 #

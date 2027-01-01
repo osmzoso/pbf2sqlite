@@ -4,25 +4,6 @@
  */
 
 /**
- * \brief Defines a point (x/y or lon/lat), coordinates are float
- */
-typedef struct {
-  union {
-    double x;
-    double lon;
-  };
-  union {
-    double y;
-    double lat;
-  };
-} Point;
-
-typedef struct {
-  int64_t x;
-  int64_t y;
-} IntPoint;
-
-/**
  * \brief Calculates the size of a square world map in pixels for a given zoom level (tile: 256x256 pixel)
  */
 int64_t size_world_map(const int zoomlevel){
@@ -34,90 +15,67 @@ int64_t size_world_map(const int zoomlevel){
 /**
  * \brief Converts spherical coordinates into planar coordinates
  */
-Point spherical_to_mercator(const Point spherical){
-  Point mercator;
+void spherical_to_mercator(const Matrix *P_sphere, Matrix *P_mercator){
   const double r = 6378137.0;
-  mercator.x = r * radians(spherical.lon);
-  mercator.y = r * log(tan(M_PI / 4 + radians(spherical.lat) / 2));
-  return mercator;
+  double lon = matrix_get(P_sphere, 0, 0);
+  double lat = matrix_get(P_sphere, 0, 1);
+  matrix_set_point_2d(P_mercator,
+   r * radians(lon),
+   r * log(tan(M_PI / 4 + radians(lat) / 2))
+  );
 }
 
 /**
  * \brief Converts planar coordinates into spherical coordinates
  */
-Point mercator_to_spherical(const Point mercator){
-  Point spherical;
+void mercator_to_spherical(const Matrix *P_mercator, Matrix *P_sphere){
   const double r = 6378137.0;
-  spherical.lon = degrees(mercator.x / r);
-  spherical.lat = degrees(2 * atan(exp(mercator.y / r)) - M_PI / 2.0);
-  return spherical;
+  double x = matrix_get(P_mercator, 0, 0);
+  double y = matrix_get(P_mercator, 0, 1);
+  matrix_set_point_2d(P_sphere,
+   degrees(x / r),
+   degrees(2 * atan(exp(y / r)) - M_PI / 2.0)
+  );
 }
-
 
 /**
  * Test
  */
-void test_spherical_to_mercator(Point s){
-  Point m = spherical_to_mercator(s);
-  printf(" lon: %13.8f lat: %13.8f  ->  x: %19.9f  y: %19.9f\n", s.lon, s.lat, m.x, m.y);
+void test_spherical_to_mercator(const Matrix *P_sphere, Matrix *P_mercator){
+  spherical_to_mercator(P_sphere, P_mercator);
+  printf(" lon: %13.8f lat: %13.8f  ->  x: %19.9f  y: %19.9f\n",
+   matrix_get(P_sphere,   0, 0), matrix_get(P_sphere,   0, 1),
+   matrix_get(P_mercator, 0, 0), matrix_get(P_mercator, 0, 1)
+  );
 }
 
-void test_mercator_to_spherical(Point m){
-  Point s = mercator_to_spherical(m);
-  printf(" x: %19.9f y: %19.9f  ->  lon: %13.8f  lat: %13.8f\n", m.x, m.y, s.lon, s.lat);
+void test_mercator_to_spherical(const Matrix *P_mercator, Matrix *P_sphere){
+  mercator_to_spherical(P_mercator, P_sphere);
+  printf(" x: %19.9f y: %19.9f  ->  lon: %13.8f  lat: %13.8f\n",
+   matrix_get(P_mercator, 0, 0), matrix_get(P_mercator, 0, 1),
+   matrix_get(P_sphere,   0, 0), matrix_get(P_sphere,   0, 1)
+  );
 }
 
 void test_proj(){
-  printf("Test size_world_map():\n");
-  for(int i=0; i<=20; i++){
-    int64_t world_size = size_world_map(i);
-    printf("zoomlevel: %3d  world_size: %10" PRId64 "\n", i, world_size);
-  }
+  Matrix* P_sphere = matrix_point_2d(0, 0);
+  Matrix* P_mercator = matrix_point_2d(0, 0);
   printf("Test spherical_to_mercator():\n");
-  test_spherical_to_mercator( (Point){ {.lon =  180.00}, {.lat =  85.05112878}} );
-  test_spherical_to_mercator( (Point){ {.lon = -180.00}, {.lat = -85.05112878}} );
-  test_spherical_to_mercator( (Point){ {.lon =    0.00}, {.lat =   0.00}} );
-  test_spherical_to_mercator( (Point){ {.lon =    7.81}, {.lat =  48.00}} );
+  matrix_set_point_2d(P_sphere, 180.0, 85.05112878);
+  test_spherical_to_mercator(P_sphere, P_mercator);
+  matrix_set_point_2d(P_sphere, -180.0, -85.05112878);
+  test_spherical_to_mercator(P_sphere, P_mercator);
+  matrix_set_point_2d(P_sphere, 0, 0);
+  test_spherical_to_mercator(P_sphere, P_mercator);
   printf("Test mercator_to_spherical():\n");
-  test_mercator_to_spherical( (Point){ {.x =  20037508.343}, {.y =  20037508.343} });
-  test_mercator_to_spherical( (Point){ {.x = -20037508.343}, {.y = -20037508.343} });
-  test_mercator_to_spherical( (Point){ {.x =         0.000}, {.y =         0.000} });
-}
-
-void test_matrix(){
-  printf("\nTest matrix:\n");
-
-  Matrix *z = matrix_zeros(3, 5);
-  matrix_display(z, "Z");
-  matrix_free(z);
-
-  Matrix *o = matrix_ones(3, 5);
-  matrix_display(o, "O");
-  matrix_free(o);
-
-  Matrix *e = matrix_identity(5);
-  matrix_display(e, "E");
-  matrix_free(e);
-
-  const double values_a[] = {
-    3, 2, 1,
-    1, 0, 2 };
-  Matrix *a = matrix_init(2, 3, values_a);
-  matrix_display(a, "A");
-
-  const double values_b[] = {
-    1, 2,
-    0, 1,
-    4, 0 };
-  Matrix *b = matrix_init(3, 2, values_b);
-  matrix_display(b, "B");
-
-  Matrix *c = matrix_multiply(a, b);
-  matrix_display(c, "C = A ⋅ B");
-
-  matrix_free(a);
-  matrix_free(b);
-  matrix_free(c);
+  matrix_set_point_2d(P_mercator, 20037508.343, 20037508.343);
+  test_mercator_to_spherical(P_mercator, P_sphere);
+  matrix_set_point_2d(P_mercator, -20037508.343, -20037508.343);
+  test_mercator_to_spherical(P_mercator, P_sphere);
+  matrix_set_point_2d(P_mercator, 0, 0);
+  test_mercator_to_spherical(P_mercator, P_sphere);
+  matrix_free(P_sphere);
+  matrix_free(P_mercator);
 }
 
 /**
@@ -132,10 +90,15 @@ void command_map(
   const int height,
   const char *svg_file
 ){
-  Matrix *T, *S, *T_mercator_to_world;
+  Matrix *T, *S, *T_mercator_to_world, *T_world_to_mercator, *T_world_to_picture, *T_mercator_to_picture;
+  Matrix *P_sphere, *P_mercator, *P_world;
   double webmercator, tx, ty, sx, sy;
+  double x, y;
+  double x1, y1, x2, y2;          /* Boundingbox world */
+  double lon1, lat1, lon2, lat2;  /* Boundingbox spherical */
+  bool bOriginTopLeft = false;    /**< Flag Origin is top left */
   /* Determine the size of the world map */
-  int64_t world_size = size_world_map(zoomlevel);
+  double world_size = (double) size_world_map(zoomlevel);
   /* Create transformation matrix mercator to world */
   webmercator = 20037508.342789244;
   tx = webmercator;                           /* 1. Translate coordinates to avoid negative numbers */
@@ -144,37 +107,98 @@ void command_map(
   sx = (world_size - 1) / (2 * webmercator);  /* 2. Scale webmercator to world coordinates */
   sy = (world_size - 1) / (2 * webmercator);
   S = matrix_scaling_2d(sx, sy);
-  T_mercator_to_world = matrix_multiply(T, S);
+  T_mercator_to_world = matrix_multiply_alloc(T, S);
   matrix_free(T);
   matrix_free(S);
+  /* Calculate boundingbox world x1,y1,x2,y2 */
+  P_sphere = matrix_point_2d(0, 0);
+  P_mercator = matrix_point_2d(0, 0);
+  P_world = matrix_point_2d(0, 0);
+  matrix_set_point_2d(P_sphere, lon_map_center, lat_map_center);
+  spherical_to_mercator(P_sphere, P_mercator);
+  transform_point_2d(P_mercator, T_mercator_to_world, P_world);
+  x = matrix_get(P_world, 0, 0);
+  y = matrix_get(P_world, 0, 1);
+  x1 = x - ((double)width / 2);
+  y1 = y - ((double)height / 2);
+  x2 = x + ((double)width / 2);
+  y2 = y + ((double)height / 2);
+  /* Create transformation matrix world to mercator */
+  tx = -1 * world_size / 2;                   /* 1. Translate coordinates to get negative numbers */
+  ty = -1 * world_size / 2;
+  T = matrix_translation_2d(tx, ty);
+  sx = (2 * webmercator) / (world_size - 1);  /* 2. Scale world to webmercator coordinates */
+  sy = (2 * webmercator) / (world_size - 1);
+  S = matrix_scaling_2d(sx, sy);
+  T_world_to_mercator = matrix_multiply_alloc(T, S);
+  matrix_free(T);
+  matrix_free(S);
+  /* Calculate boundingbox spherical lon1,lat1,lon2,lat2 */
+  matrix_set_point_2d(P_world, x1, y1);
+  transform_point_2d(P_world, T_world_to_mercator, P_mercator);
+  mercator_to_spherical(P_mercator, P_sphere);
+  lon1 = matrix_get(P_sphere, 0, 0);
+  lat1 = matrix_get(P_sphere, 0, 1);
+  matrix_set_point_2d(P_world, x2, y2);
+  transform_point_2d(P_world, T_world_to_mercator, P_mercator);
+  mercator_to_spherical(P_mercator, P_sphere);
+  lon2 = matrix_get(P_sphere, 0, 0);
+  lat2 = matrix_get(P_sphere, 0, 1);
+  matrix_free(P_sphere);
+  matrix_free(P_mercator);
+  matrix_free(P_world);
+  /* Create transformation matrix world to picture */
+  bOriginTopLeft = true;                      /* Set true if origin (0,0) is top left */
+  sx = 1;                                     /* 1. Scale (no change in magnitude; relevant only due to the sign) */
+  sy = 1;
+  if( bOriginTopLeft ){
+    sy = sy * -1;
+  }
+  S = matrix_scaling_2d(sx, sy);
+  tx = -1 * ((double)width * x1) / (x2 - x1); /* 2. Translate to the origin */
+  ty = -1 * ((double)height * y1) / (y2 - y1);
+  if( bOriginTopLeft ){
+    ty = (((double)height * y1) / (y2 - y1)) + height;
+  }
+  T = matrix_translation_2d(tx, ty);
+  T_world_to_picture = matrix_multiply_alloc(S, T);
+  matrix_free(S);
+  matrix_free(T);
+  /* Create transformation matrix mercator to picture */
+  T_mercator_to_picture = matrix_multiply_alloc(T_mercator_to_world, T_world_to_picture);
 
   /* Test */
   if( bVerbose ){
-    printf("lon lat zoomlevel width height : %f %f %d %d %d\n",
+    /* test_proj(); */
+    printf("lon lat zoomlevel width height  : %f %f %d %d %d\n",
       lon_map_center, lat_map_center, zoomlevel, width, height);
-    printf("svg_file                       : %s\n", svg_file);
-    printf("world_size                     : %" PRId64 "\n", world_size);
+    printf("svg_file                        : %s\n", svg_file);
+    printf("world_size                      : %.9f\n", world_size);
     matrix_display(T_mercator_to_world, "T_mercator_to_world");
+    matrix_display(T_world_to_mercator, "T_world_to_mercator");
+    matrix_display(T_world_to_picture, "T_world_to_picture");
+    matrix_display(T_mercator_to_picture, "T_mercator_to_picture");
+    printf("x1 y1 x2 y2         : %.9f %.9f %.9f %.9f (boundingbox world)\n", x1, y1, x2, y2);
+    printf("lon1 lat1 lon2 lat2 : %.9f %.9f %.9f %.9f (boundingbox spherical)\n", lon1, lat1, lon2, lat2);
   }
 
-  matrix_free(T_mercator_to_world);
-  /*  */
-  //test_proj();
-  //test_matrix();
-  /* Test SVG */
+  /* Create SVG file */
   FILE *svg;
-  //svg = svgOpen(svg_file, width, height);
   svg = fopen(svg_file, "w");
   if( svg==NULL ) abort_msg("Error opening file");
   fprintf(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\">\n", width, height);
-  //svgLine(svg, 20, 20, 300, 300);
   char *stroke = "#ff0000";
   int stroke_width = 18;
   char *stroke_linecap = "round";
   fprintf(svg, "<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"%s\" "
                "stroke-width=\"%d\" stroke-linecap=\"%s\"/>\n",
                 20, 20, 300, 300, stroke, stroke_width, stroke_linecap);
-  //svgClose(svg);
   fprintf(svg, "</svg>\n");
   if( fclose(svg)!=0 ) abort_msg("Error closing file");
+
+  /* free all */
+  matrix_free(T_mercator_to_world);
+  matrix_free(T_world_to_mercator);
+  matrix_free(T_world_to_picture);
+  matrix_free(T_mercator_to_picture);
 }

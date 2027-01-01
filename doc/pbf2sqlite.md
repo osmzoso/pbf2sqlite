@@ -324,7 +324,7 @@ Any number of intermediate destinations can also be specified.
 
 Usage:  
 ```
-pbf2sqlite <database> route <mode> <lon1> <lat1> <lon2> <lat2> [<lon3> <lat3> ...] <file>
+pbf2sqlite <database> route <lon1> <lat1> <lon2> <lat2> [<lon3> <lat3> ...] <mode> <file>
 ```
 
 `<mode>` is an integer that is combined with the **permit** field in the **graph_edges** table
@@ -347,9 +347,9 @@ Therefore, `<file>` is supplemented with the file extensions **.html**, **.csv**
 
 Examples:  
 ```
-pbf2sqlite germany.db route foot 11.5777 48.1427 11.5922 48.1524 11.5870 48.1623 route_mchn_foot
-pbf2sqlite germany.db route bike 11.5777 48.1427 11.6031 48.1619 route_mchn_bike
-pbf2sqlite germany.db route car 11.5777 48.1427 11.6031 48.1619 route_mchn_car
+pbf2sqlite germany.db route 11.5777 48.1427 11.5922 48.1524 11.5870 48.1623 foot route_mchn_foot
+pbf2sqlite germany.db route 11.5777 48.1427 11.6031 48.1619 bike route_mchn_bike
+pbf2sqlite germany.db route 11.5777 48.1427 11.6031 48.1619 car route_mchn_car
 ```
 
 
