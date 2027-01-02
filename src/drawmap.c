@@ -39,46 +39,6 @@ void mercator_to_spherical(const Matrix *P_mercator, Matrix *P_sphere){
 }
 
 /**
- * Test
- */
-void test_spherical_to_mercator(const Matrix *P_sphere, Matrix *P_mercator){
-  spherical_to_mercator(P_sphere, P_mercator);
-  printf(" lon: %13.8f lat: %13.8f  ->  x: %19.9f  y: %19.9f\n",
-   matrix_get(P_sphere,   0, 0), matrix_get(P_sphere,   0, 1),
-   matrix_get(P_mercator, 0, 0), matrix_get(P_mercator, 0, 1)
-  );
-}
-
-void test_mercator_to_spherical(const Matrix *P_mercator, Matrix *P_sphere){
-  mercator_to_spherical(P_mercator, P_sphere);
-  printf(" x: %19.9f y: %19.9f  ->  lon: %13.8f  lat: %13.8f\n",
-   matrix_get(P_mercator, 0, 0), matrix_get(P_mercator, 0, 1),
-   matrix_get(P_sphere,   0, 0), matrix_get(P_sphere,   0, 1)
-  );
-}
-
-void test_proj(){
-  Matrix* P_sphere = matrix_point_2d(0, 0);
-  Matrix* P_mercator = matrix_point_2d(0, 0);
-  printf("Test spherical_to_mercator():\n");
-  matrix_set_point_2d(P_sphere, 180.0, 85.05112878);
-  test_spherical_to_mercator(P_sphere, P_mercator);
-  matrix_set_point_2d(P_sphere, -180.0, -85.05112878);
-  test_spherical_to_mercator(P_sphere, P_mercator);
-  matrix_set_point_2d(P_sphere, 0, 0);
-  test_spherical_to_mercator(P_sphere, P_mercator);
-  printf("Test mercator_to_spherical():\n");
-  matrix_set_point_2d(P_mercator, 20037508.343, 20037508.343);
-  test_mercator_to_spherical(P_mercator, P_sphere);
-  matrix_set_point_2d(P_mercator, -20037508.343, -20037508.343);
-  test_mercator_to_spherical(P_mercator, P_sphere);
-  matrix_set_point_2d(P_mercator, 0, 0);
-  test_mercator_to_spherical(P_mercator, P_sphere);
-  matrix_free(P_sphere);
-  matrix_free(P_mercator);
-}
-
-/**
  * \brief Creates a map. The output format is SVG.
  */
 void command_map(
@@ -91,32 +51,40 @@ void command_map(
   const char *svg_file
 ){
   Matrix *T, *S, *T_mercator_to_world, *T_world_to_mercator, *T_world_to_picture, *T_mercator_to_picture;
-  Matrix *P_sphere, *P_mercator, *P_world;
+  Matrix *P_sphere, *P_mercator, *P_world, *P_picture;
   double webmercator, tx, ty, sx, sy;
   double x, y;
   double x1, y1, x2, y2;          /* Boundingbox world */
   double lon1, lat1, lon2, lat2;  /* Boundingbox spherical */
   bool bOriginTopLeft = false;    /**< Flag Origin is top left */
+  sqlite3_stmt *stmt_ways, *stmt_way_nodes;
+  FILE *svg;
+  int64_t way_id;
+  double lon, lat;
+  int i;
+  /* allocate memory */
+  T = matrix_malloc(3, 3);
+  S = matrix_malloc(3, 3);
+  P_sphere = matrix_malloc(1, 3);
+  P_mercator = matrix_malloc(1, 3);
+  P_world = matrix_malloc(1, 3);
+  P_picture = matrix_malloc(1, 3);
   /* Determine the size of the world map */
   double world_size = (double) size_world_map(zoomlevel);
   /* Create transformation matrix mercator to world */
   webmercator = 20037508.342789244;
   tx = webmercator;                           /* 1. Translate coordinates to avoid negative numbers */
   ty = webmercator;
-  T = matrix_translation_2d(tx, ty);
+  matrix_translate_2d(T, tx, ty);
   sx = (world_size - 1) / (2 * webmercator);  /* 2. Scale webmercator to world coordinates */
   sy = (world_size - 1) / (2 * webmercator);
-  S = matrix_scaling_2d(sx, sy);
-  T_mercator_to_world = matrix_multiply_alloc(T, S);
-  matrix_free(T);
-  matrix_free(S);
+  matrix_scale_2d(S, sx, sy);
+  T_mercator_to_world = matrix_malloc_multiply(T, S);
+  matrix_multiply(T, S, T_mercator_to_world);
   /* Calculate boundingbox world x1,y1,x2,y2 */
-  P_sphere = matrix_point_2d(0, 0);
-  P_mercator = matrix_point_2d(0, 0);
-  P_world = matrix_point_2d(0, 0);
   matrix_set_point_2d(P_sphere, lon_map_center, lat_map_center);
   spherical_to_mercator(P_sphere, P_mercator);
-  transform_point_2d(P_mercator, T_mercator_to_world, P_world);
+  matrix_multiply(P_mercator, T_mercator_to_world, P_world);
   x = matrix_get(P_world, 0, 0);
   y = matrix_get(P_world, 0, 1);
   x1 = x - ((double)width / 2);
@@ -126,27 +94,23 @@ void command_map(
   /* Create transformation matrix world to mercator */
   tx = -1 * world_size / 2;                   /* 1. Translate coordinates to get negative numbers */
   ty = -1 * world_size / 2;
-  T = matrix_translation_2d(tx, ty);
+  matrix_translate_2d(T, tx, ty);
   sx = (2 * webmercator) / (world_size - 1);  /* 2. Scale world to webmercator coordinates */
   sy = (2 * webmercator) / (world_size - 1);
-  S = matrix_scaling_2d(sx, sy);
-  T_world_to_mercator = matrix_multiply_alloc(T, S);
-  matrix_free(T);
-  matrix_free(S);
+  matrix_scale_2d(S, sx, sy);
+  T_world_to_mercator = matrix_malloc_multiply(T, S);
+  matrix_multiply(T, S, T_world_to_mercator);
   /* Calculate boundingbox spherical lon1,lat1,lon2,lat2 */
   matrix_set_point_2d(P_world, x1, y1);
-  transform_point_2d(P_world, T_world_to_mercator, P_mercator);
+  matrix_multiply(P_world, T_world_to_mercator, P_mercator);
   mercator_to_spherical(P_mercator, P_sphere);
   lon1 = matrix_get(P_sphere, 0, 0);
   lat1 = matrix_get(P_sphere, 0, 1);
   matrix_set_point_2d(P_world, x2, y2);
-  transform_point_2d(P_world, T_world_to_mercator, P_mercator);
+  matrix_multiply(P_world, T_world_to_mercator, P_mercator);
   mercator_to_spherical(P_mercator, P_sphere);
   lon2 = matrix_get(P_sphere, 0, 0);
   lat2 = matrix_get(P_sphere, 0, 1);
-  matrix_free(P_sphere);
-  matrix_free(P_mercator);
-  matrix_free(P_world);
   /* Create transformation matrix world to picture */
   bOriginTopLeft = true;                      /* Set true if origin (0,0) is top left */
   sx = 1;                                     /* 1. Scale (no change in magnitude; relevant only due to the sign) */
@@ -154,22 +118,21 @@ void command_map(
   if( bOriginTopLeft ){
     sy = sy * -1;
   }
-  S = matrix_scaling_2d(sx, sy);
+  matrix_scale_2d(S, sx, sy);
   tx = -1 * ((double)width * x1) / (x2 - x1); /* 2. Translate to the origin */
   ty = -1 * ((double)height * y1) / (y2 - y1);
   if( bOriginTopLeft ){
     ty = (((double)height * y1) / (y2 - y1)) + height;
   }
-  T = matrix_translation_2d(tx, ty);
-  T_world_to_picture = matrix_multiply_alloc(S, T);
-  matrix_free(S);
-  matrix_free(T);
+  matrix_translate_2d(T, tx, ty);
+  T_world_to_picture = matrix_malloc_multiply(S, T);
+  matrix_multiply(S, T, T_world_to_picture);
   /* Create transformation matrix mercator to picture */
-  T_mercator_to_picture = matrix_multiply_alloc(T_mercator_to_world, T_world_to_picture);
+  T_mercator_to_picture = matrix_malloc_multiply(T_mercator_to_world, T_world_to_picture);
+  matrix_multiply(T_mercator_to_world, T_world_to_picture, T_mercator_to_picture);
 
   /* Test */
   if( bVerbose ){
-    /* test_proj(); */
     printf("lon lat zoomlevel width height  : %f %f %d %d %d\n",
       lon_map_center, lat_map_center, zoomlevel, width, height);
     printf("svg_file                        : %s\n", svg_file);
@@ -183,20 +146,67 @@ void command_map(
   }
 
   /* Create SVG file */
-  FILE *svg;
   svg = fopen(svg_file, "w");
   if( svg==NULL ) abort_msg("Error opening file");
   fprintf(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\">\n", width, height);
-  char *stroke = "#ff0000";
-  int stroke_width = 18;
-  char *stroke_linecap = "round";
-  fprintf(svg, "<line x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" stroke=\"%s\" "
-               "stroke-width=\"%d\" stroke-linecap=\"%s\"/>\n",
-                20, 20, 300, 300, stroke, stroke_width, stroke_linecap);
+  /* Prepare the queries */
+  rc = sqlite3_prepare_v2(db,
+    " SELECT way_id"
+    " FROM rtree_way"
+    " WHERE max_lon>=?1 AND min_lon<=?2"
+    "  AND  max_lat>=?3 AND min_lat<=?4", -1, &stmt_ways, NULL);
+  if( rc!=SQLITE_OK ) abort_db_error(db, rc);
+  rc = sqlite3_prepare_v2(db,
+    " SELECT nodes.lon,nodes.lat"
+    " FROM way_nodes"
+    " LEFT JOIN nodes ON way_nodes.node_id=nodes.node_id"
+    " WHERE way_nodes.way_id=?1"
+    " ORDER BY way_nodes.node_order", -1, &stmt_way_nodes, NULL);
+  if( rc!=SQLITE_OK ) abort_db_error(db, rc);
+  /*  */
+  sqlite3_bind_double(stmt_ways, 1, lon1);
+  sqlite3_bind_double(stmt_ways, 2, lon2);
+  sqlite3_bind_double(stmt_ways, 3, lat1);
+  sqlite3_bind_double(stmt_ways, 4, lat2);
+  while( sqlite3_step(stmt_ways)==SQLITE_ROW ){
+    way_id = (int64_t) sqlite3_column_int64(stmt_ways, 0);
+    fprintf(svg, "<path id=\"way_%" PRId64 "\"", way_id);
+    /* d points */
+    fprintf(svg, " d=\"");
+    i = 0;
+    sqlite3_bind_int64(stmt_way_nodes, 1, way_id);
+    while( sqlite3_step(stmt_way_nodes)==SQLITE_ROW ){
+      lon = (double) sqlite3_column_double(stmt_way_nodes, 0);
+      lat = (double) sqlite3_column_double(stmt_way_nodes, 1);
+      matrix_set_point_2d(P_sphere, lon, lat);
+      spherical_to_mercator(P_sphere, P_mercator);
+      matrix_multiply(P_mercator, T_mercator_to_picture, P_picture);
+      if( i==0 ){
+        fprintf(svg, "M ");
+      }else{
+        fprintf(svg, " L ");
+      }
+      fprintf(svg, "%d %d", (int) matrix_get(P_picture, 0, 0), (int) matrix_get(P_picture, 0, 1));
+      i++;
+    }
+    fprintf(svg, "\"");
+    sqlite3_reset(stmt_way_nodes);
+    fprintf(svg, " style=\"fill:none;stroke:#0000ff;stroke-width:1\"");
+    fprintf(svg, " />\n");
+  }
+  /*  */
+  sqlite3_finalize(stmt_ways);
+  sqlite3_finalize(stmt_way_nodes);
+  /*  */
   fprintf(svg, "</svg>\n");
   if( fclose(svg)!=0 ) abort_msg("Error closing file");
-
-  /* free all */
+  /* free memory */
+  matrix_free(T);
+  matrix_free(S);
+  matrix_free(P_sphere);
+  matrix_free(P_mercator);
+  matrix_free(P_world);
+  matrix_free(P_picture);
   matrix_free(T_mercator_to_world);
   matrix_free(T_world_to_mercator);
   matrix_free(T_world_to_picture);

@@ -1,0 +1,36 @@
+<!--
+Example simple map with SVG
+
+oneway arrows Unicode-Pfeil nach rechts fett/breit ist (U+2194) ➔
+
+TODO:
+- fill polygon
+
+Links:
+https://svg.carto.net/book/start.php
+-->
+<svg width="800" height="600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+
+<!-- Set background color -->
+<rect width="100%" height="100%" fill="#e0dfdf" />
+
+<!-- landuse -->
+<path id="way_242" d="M 200 100 L 750 50 L 700 600 L 300 350 Z" style="fill:#cdebb0;stroke:none;stroke-width:1"/>
+<!-- streets -->
+<path id="way_123" d="M 0 0 L 100 100 L 300 150" style="fill:none;stroke:#ffffff;stroke-width:12"/>
+<path id="way_888" d="M 700 500 L 400 400" style="fill:none;stroke:#ffffff;stroke-width:12"/>
+<path id="way_999" d="M 200 300 L 400 400 L 780 250" style="fill:none;stroke:#ffffff;stroke-width:12"/>
+<!-- building -->
+<path id="way_200" d="M 300 200 L 400 200 L 400 300 L 300 300 Z" style="fill:#d9d0c9;stroke:#bcb2a6;stroke-width:1"/>
+<!-- building with holes -->
+<path id="relation_172" d="M500 100 L700 100 L700 200 L500 200 Z M520 120 L600 120 L600 150 Z M620 130 L680 130 L680 180 L620 180 Z "
+  style="fill:#d9d0c9;stroke:#bcb2a6;stroke-width:1;fill-rule:evenodd" />
+
+<!-- write street names -->
+<text style="fill:#000000;" text-anchor="middle" dominant-baseline="central" alignment-baseline="middle" font-size="16">
+  <textPath href="#way_123" startOffset="50%">Hindenburgstraße</textPath>
+  <textPath href="#way_888" startOffset="50%"> ➔ Immelmannstraße</textPath>
+  <textPath href="#way_999" startOffset="50%"> ➔ Richthofenstraße</textPath>
+</text>
+
+</svg>
